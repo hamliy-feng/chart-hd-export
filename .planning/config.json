@@ -1,0 +1,104 @@
+{
+  "mode": "interactive",
+  "granularity": "standard",
+  "model_profile": "balanced",
+  "project_code": null,
+  "phase_naming": "sequential",
+  "response_language": "Chinese",
+  "context_window": 200000,
+  "claude_md_path": "./CLAUDE.md",
+  "workflow": {
+    "research": true,
+    "plan_check": true,
+    "verifier": true,
+    "auto_advance": false,
+    "nyquist_validation": true,
+    "security_enforcement": true,
+    "security_asvs_level": 1,
+    "security_block_on": "high",
+    "discuss_mode": "discuss",
+    "code_review": true,
+    "code_review_depth": "standard",
+    "tdd_mode": false,
+    "text_mode": false,
+    "use_worktrees": false,
+    "inject_plan_threshold": 2,
+    "plan_review_convergence": true,
+    "post_planning_gaps": true,
+    "drift_threshold": 30,
+    "drift_action": "warn"
+  },
+  "hooks": {
+    "context_warnings": true,
+    "workflow_guard": true,
+    "community": true
+  },
+  "gates": {
+    "confirm_project": true,
+    "confirm_phases": true,
+    "confirm_roadmap": true,
+    "confirm_breakdown": true,
+    "confirm_plan": true,
+    "execute_next_plan": true,
+    "issues_review": true,
+    "confirm_transition": true
+  },
+  "safety": {
+    "always_confirm_destructive": true,
+    "always_confirm_external_services": true
+  },
+  "git": {
+    "branching_strategy": "none",
+    "base_branch": null
+  },
+  "parallelization": {
+    "enabled": true,
+    "plan_level": true,
+    "task_level": false,
+    "skip_checkpoints": true,
+    "max_concurrent_agents": 3
+  },
+  "features": {
+    "thinking_partner": true,
+    "global_learnings": false
+  },
+  "intel": {
+    "enabled": true
+  },
+  "agent_skills": {},
+  "planning": {
+    "commit_docs": true,
+    "search_gitignored": false,
+    "sub_repos": []
+  },
+
+  "_standards": {
+    "conventional_commits": {
+      "enabled": true,
+      "types": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore"],
+      "max_subject_length": 72,
+      "require_scope": false
+    },
+    "ddse": {
+      "enabled": true,
+      "layers": {
+        "MDD": { "document": "ROADMAP.md", "description": "重大设计决策——里程碑级别" },
+        "ADR": { "document": "RESEARCH.md", "description": "架构决策记录——技术选型" },
+        "CDR": { "document": "SPEC.md", "description": "契约决策记录——接口/数据契约" },
+        "EDR": { "document": "config.json + gates", "description": "强制规则——自动化校验" },
+        "IDR": { "document": "PLAN.md", "description": "实现决策记录——实现层面选择" },
+        "TDM": { "document": "SUMMARY.md + learnings", "description": "技术决策记忆——复盘沉淀" }
+      }
+    },
+    "sdd": {
+      "enabled": true,
+      "level": "spec-first",
+      "levels": {
+        "spec-first": "先写 SPEC.md → plan → execute → validate",
+        "spec-anchored": "SPEC.md 作为整个生命周期的活文档",
+        "spec-as-source": "SPEC.md 是唯一人工维护的产物，代码完全生成"
+      },
+      "phase_flow": "spec-phase → plan-phase → execute-phase → validate-phase"
+    }
+  }
+}
