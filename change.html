@@ -1,0 +1,1949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图表高清导出工具</title>
+<style>
+  /* ===== 全局重置 ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f0ede8;
+    --border: #e0ddd8;
+    --border2: #ccc9c4;
+    --text: #1a1a18;
+    --text2: #5a5955;
+    --text3: #8a8884;
+    --accent: #3a5fd9;
+    --accent-hover: #2d4fb8;
+    --accent-light: #eef1fd;
+    --success: #1a8a55;
+    --success-light: #e8f7ef;
+    --warn: #c47a10;
+    --warn-light: #fdf3e3;
+    --error: #c0392b;
+    --error-light: #fdecea;
+    --canvas-tag: #534AB7;
+    --svg-tag: #1a8a55;
+    --mixed-tag: #c47a10;
+    --radius: 8px;
+    --radius-sm: 5px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+    --shadow-md: 0 2px 8px rgba(0,0,0,0.10), 0 8px 24px rgba(0,0,0,0.06);
+  }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+
+  /* ===== 暗色主题 ===== */
+  [data-theme="dark"] {
+    --bg: #1a1a18;
+    --surface: #252523;
+    --surface2: #2e2e2c;
+    --border: #3a3a38;
+    --border2: #555552;
+    --text: #e8e8e6;
+    --text2: #b0b0ae;
+    --text3: #7a7a78;
+    --accent: #5a7ff9;
+    --accent-hover: #7a9afb;
+    --accent-light: #1e2a5a;
+    --success: #2ea865;
+    --success-light: #1a3a2a;
+    --warn: #d49525;
+    --warn-light: #3a2e1a;
+    --error: #e0554a;
+    --error-light: #3a1e1a;
+    --canvas-tag: #8a82e8;
+    --svg-tag: #2ea865;
+    --mixed-tag: #d49525;
+    --shadow: 0 1px 3px rgba(0,0,0,0.25), 0 4px 12px rgba(0,0,0,0.15);
+    --shadow-md: 0 2px 8px rgba(0,0,0,0.30), 0 8px 24px rgba(0,0,0,0.20);
+  }
+
+  /* ===== 布局 ===== */
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .header-icon { width: 32px; height: 32px; background: var(--accent); border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .header-icon svg { width: 18px; height: 18px; color: #fff; }
+  .header-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--text3); margin-left: auto; }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+
+  /* ===== 左侧面板 ===== */
+  .sidebar { width: 340px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+
+  .panel-section { padding: 16px; border-bottom: 1px solid var(--border); }
+  .panel-label { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; }
+
+  /* 输入区 */
+  .upload-zone { border: 1.5px dashed var(--border2); border-radius: var(--radius); padding: 20px 16px; text-align: center; cursor: pointer; transition: all 0.18s; background: var(--surface2); }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-light); }
+  .upload-zone input { display: none; }
+  .upload-icon { width: 36px; height: 36px; margin: 0 auto 8px; color: var(--text3); }
+  .upload-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 4px; }
+  .upload-hint { font-size: 11px; color: var(--text3); }
+  .upload-btn { display: inline-block; margin-top: 10px; padding: 6px 16px; background: var(--accent); color: #fff; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+  .upload-btn:hover { background: var(--accent-hover); }
+
+  .divider-text { display: flex; align-items: center; gap: 8px; margin: 10px 0; color: var(--text3); font-size: 11px; }
+  .divider-text::before, .divider-text::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .paste-area { width: 100%; min-height: 90px; max-height: 160px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px; font-family: monospace; color: var(--text); background: var(--surface2); resize: vertical; outline: none; transition: border-color 0.15s; }
+  .paste-area:focus { border-color: var(--accent); }
+  .paste-area::placeholder { color: var(--text3); }
+  .btn-parse { width: 100%; margin-top: 8px; padding: 8px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+  .btn-parse:hover { background: var(--accent-hover); }
+  .btn-parse:disabled { background: var(--border2); cursor: not-allowed; }
+
+  /* 识别状态 */
+  .detect-status { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; }
+  .detect-status.idle { background: var(--surface2); color: var(--text3); }
+  .detect-status.loading { background: var(--warn-light); color: var(--warn); }
+  .detect-status.success { background: var(--success-light); color: var(--success); }
+  .detect-status.error { background: var(--error-light); color: var(--error); }
+  .detect-status.empty { background: var(--surface2); color: var(--text3); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .idle .status-dot { background: var(--text3); }
+  .loading .status-dot { background: var(--warn); animation: pulse 1s infinite; }
+  .success .status-dot { background: var(--success); }
+  .error .status-dot { background: var(--error); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* 图表列表 */
+  .chart-list { display: flex; flex-direction: column; gap: 6px; }
+  .chart-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; background: var(--surface); }
+  .chart-item:hover { border-color: var(--accent); background: var(--accent-light); }
+  .chart-item.selected { border-color: var(--accent); background: var(--accent-light); }
+  .chart-item input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+  .chart-thumb { width: 52px; height: 36px; border-radius: 4px; object-fit: contain; background: var(--surface2); border: 1px solid var(--border); flex-shrink: 0; }
+  .chart-thumb-placeholder { width: 52px; height: 36px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .chart-info { flex: 1; min-width: 0; }
+  .chart-name { font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chart-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: 0.03em; }
+  .tag-canvas { background: rgba(83,74,183,0.12); color: var(--canvas-tag); }
+  .tag-svg { background: rgba(26,138,85,0.12); color: var(--svg-tag); }
+  .tag-html { background: rgba(196,122,16,0.12); color: var(--mixed-tag); }
+  .chart-size { font-size: 10px; color: var(--text3); }
+
+  .select-all-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+  .select-all-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+  .select-all-row label { font-size: 12px; color: var(--text2); cursor: pointer; }
+
+  /* ===== 样式面板 ===== */
+  .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .style-option { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; cursor: pointer; transition: all 0.15s; }
+  .style-option:hover { border-color: var(--accent); }
+  .style-option.active { border-color: var(--accent); background: var(--accent-light); }
+  .style-option-label { font-size: 11px; font-weight: 600; color: var(--text2); margin-bottom: 2px; }
+  .style-option-desc { font-size: 10px; color: var(--text3); line-height: 1.3; }
+
+  .style-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .style-row-label { font-size: 12px; color: var(--text2); }
+  .style-select { font-size: 12px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); outline: none; cursor: pointer; }
+  .style-select:focus { border-color: var(--accent); }
+
+  /* 导出按钮区 */
+  .export-section { padding: 14px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+  .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-export { padding: 9px 8px; border: none; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-png { background: var(--accent); color: #fff; }
+  .btn-png:hover { background: var(--accent-hover); }
+  .btn-svg { background: var(--success); color: #fff; }
+  .btn-svg:hover { background: #146b42; }
+  .btn-export:disabled { background: var(--border2); color: var(--text3); cursor: not-allowed; }
+  .export-hint { font-size: 10px; color: var(--text3); margin-top: 6px; text-align: center; line-height: 1.5; }
+  .scale-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .scale-label { font-size: 12px; color: var(--text2); }
+  .scale-btns { display: flex; gap: 4px; }
+  .scale-btn { padding: 3px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; cursor: pointer; background: var(--surface); color: var(--text2); transition: all 0.15s; }
+  .scale-btn.active { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
+
+  /* ===== 右侧预览区 ===== */
+  .preview-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .preview-toolbar { padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+  .preview-toolbar-title { font-size: 13px; font-weight: 500; color: var(--text2); }
+  .preview-size-info { font-size: 11px; color: var(--text3); margin-left: auto; }
+  .preview-content { flex: 1; overflow: auto; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+
+  /* iframe 渲染区 */
+  .iframe-wrap { width: 100%; max-width: 820px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-md); overflow: hidden; }
+  .iframe-header { padding: 10px 14px; background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .iframe-dots { display: flex; gap: 5px; }
+  .iframe-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-red { background: #ff5f57; }
+  .dot-yellow { background: #ffbd2e; }
+  .dot-green { background: #28c840; }
+  .iframe-url { font-size: 11px; color: var(--text3); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 10px; flex: 1; }
+
+  #render-iframe { width: 100%; height: 500px; border: none; display: block; }
+
+  /* 导出预览画布区 */
+  .export-previews { width: 100%; max-width: 820px; }
+  .export-preview-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .preview-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: box-shadow 0.15s; }
+  .preview-card:hover { box-shadow: var(--shadow-md); }
+  .preview-card-img { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #fff; display: block; border-bottom: 1px solid var(--border); padding: 8px; }
+  .preview-card-img.checkerboard { background-image: linear-gradient(45deg, #e8e8e8 25%, transparent 25%), linear-gradient(-45deg, #e8e8e8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e8e8e8 75%), linear-gradient(-45deg, transparent 75%, #e8e8e8 75%); background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0px; }
+  .preview-card-body { padding: 8px 10px; }
+  .preview-card-name { font-size: 11px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preview-card-meta { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .preview-card-actions { display: flex; gap: 5px; margin-top: 8px; }
+  .btn-dl { flex: 1; padding: 5px 4px; border: 1px solid var(--border); border-radius: 4px; font-size: 10px; font-weight: 500; cursor: pointer; background: var(--surface); color: var(--text2); transition: all 0.15s; text-align: center; }
+  .btn-dl:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .btn-dl.svg-dl:hover { border-color: var(--success); color: var(--success); background: var(--success-light); }
+  .btn-dl:disabled { color: var(--text3); cursor: not-allowed; border-color: var(--border); background: var(--surface2); }
+
+  /* 空状态 */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; padding: 60px 24px; text-align: center; color: var(--text3); gap: 12px; }
+  .empty-icon { width: 64px; height: 64px; color: var(--border2); }
+  .empty-title { font-size: 15px; font-weight: 500; color: var(--text2); }
+  .empty-desc { font-size: 13px; max-width: 320px; line-height: 1.6; }
+
+  /* 限制提示区 */
+  .limits-section { padding: 12px 16px; }
+  .limit-item { display: flex; align-items: flex-start; gap: 7px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .limit-item:last-child { border-bottom: none; }
+  .limit-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex-shrink: 0; margin-top: 5px; }
+  .limit-text { font-size: 11px; color: var(--text3); line-height: 1.5; }
+
+  /* 错误弹出提示 */
+  .toast-wrap { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 999; pointer-events: none; }
+  .toast { padding: 10px 14px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; box-shadow: var(--shadow-md); display: flex; align-items: center; gap: 8px; pointer-events: auto; animation: slideIn 0.22s ease; }
+  .toast-error { background: var(--error-light); color: var(--error); border: 1px solid rgba(192,57,43,0.2); }
+  .toast-success { background: var(--success-light); color: var(--success); border: 1px solid rgba(26,138,85,0.2); }
+  .toast-warn { background: var(--warn-light); color: var(--warn); border: 1px solid rgba(196,122,16,0.2); }
+  @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* 加载遮罩 */
+  .loading-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.8); display: flex; align-items: center; justify-content: center; border-radius: var(--radius); z-index: 10; }
+  .spinner { width: 24px; height: 24px; border: 2.5px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 进度条 */
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+
+  .hidden { display: none !important; }
+
+  /* ===== 头部新控件 ===== */
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .url-input-wrap { display: flex; align-items: center; gap: 0; }
+  .url-input { width: 240px; padding: 6px 10px; border: 1px solid var(--border); border-right: none; border-radius: var(--radius-sm) 0 0 var(--radius-sm); font-size: 12px; color: var(--text); background: var(--surface2); outline: none; transition: border-color 0.15s; }
+  .url-input:focus { border-color: var(--accent); }
+  .url-input::placeholder { color: var(--text3); }
+  .btn-url { padding: 6px 12px; background: var(--accent); color: #fff; border: none; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.15s; white-space: nowrap; }
+  .btn-url:hover { background: var(--accent-hover); }
+  .btn-icon { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+  .btn-icon:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .btn-icon svg { width: 16px; height: 16px; }
+  .hamburger { display: none; }
+
+  /* ===== 多文件标签 ===== */
+  .file-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .file-tab { display: flex; align-items: center; gap: 5px; padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; color: var(--text2); cursor: pointer; max-width: 160px; transition: all 0.15s; }
+  .file-tab:hover { border-color: var(--accent); }
+  .file-tab.active { border-color: var(--accent); background: var(--accent-light); color: var(--accent); font-weight: 500; }
+  .file-tab-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-tab-close { width: 14px; height: 14px; font-size: 10px; line-height: 14px; text-align: center; border-radius: 50%; cursor: pointer; color: var(--text3); flex-shrink: 0; }
+  .file-tab-close:hover { background: var(--error); color: #fff; }
+
+  /* ===== 已知限制折叠 ===== */
+  .limits-toggle { display: flex; align-items: center; gap: 6px; padding: 8px 16px; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; user-select: none; }
+  .limits-toggle svg { width: 12px; height: 12px; transition: transform 0.2s; }
+  .limits-toggle.open svg { transform: rotate(90deg); }
+  .limits-content { display: none; }
+  .limits-content.open { display: block; }
+
+  /* ===== PDF 导出按钮 ===== */
+  .btn-pdf { background: var(--error); color: #fff; }
+  .btn-pdf:hover { background: #a8322a; }
+  [data-theme="dark"] .btn-pdf:hover { background: #c0453a; }
+
+  /* ===== 响应式布局 ===== */
+  @media (max-width: 768px) {
+    .header { padding: 10px 14px; }
+    .header-sub { display: none; }
+    .url-input { width: 160px; }
+    .hamburger { display: flex; }
+    .sidebar { position: fixed; top: 0; left: 0; width: 300px; height: 100vh; z-index: 200; transform: translateX(-100%); transition: transform 0.22s ease; box-shadow: var(--shadow-md); }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 199; display: none; }
+    .sidebar-overlay.open { display: block; }
+    .preview-area { min-width: 0; }
+    .preview-content { padding: 16px; }
+    .preview-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  }
+
+  @media (max-width: 480px) {
+    .header { padding: 8px 10px; }
+    .header-title { font-size: 14px; }
+    .url-input { width: 120px; font-size: 11px; }
+    .btn-url { font-size: 11px; padding: 6px 8px; }
+    .sidebar { width: 280px; }
+    .preview-content { padding: 10px; gap: 12px; }
+    .preview-grid { grid-template-columns: 1fr; }
+    .export-grid { grid-template-columns: 1fr 1fr 1fr; }
+    .btn-export { font-size: 11px; padding: 7px 5px; }
+    .style-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 顶部标题栏 -->
+  <header class="header">
+    <div class="header-left">
+      <button class="btn-icon hamburger" id="hamburger-btn" title="菜单" aria-label="切换菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="header-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+      </div>
+      <span class="header-title">图表高清导出工具</span>
+    </div>
+    <div class="header-right">
+      <div class="url-input-wrap">
+        <input type="url" class="url-input" id="url-input" placeholder="输入网页 URL 加载外部页面…">
+        <button class="btn-url" id="btn-url-load" title="加载 URL">加载</button>
+      </div>
+      <button class="btn-icon" id="btn-dark-toggle" title="切换暗色模式" aria-label="切换暗色模式">
+        <svg id="icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <span class="header-sub">ECharts · Plotly · Chart.js · D3.js · Canvas</span>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <!-- ===== 侧边栏遮罩（移动端） ===== -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <!-- ===== 左侧控制面板 ===== -->
+    <aside class="sidebar">
+
+      <!-- 输入区 -->
+      <div class="panel-section">
+        <div class="panel-label">输入图表页面</div>
+
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="file-input" accept=".html,.htm" multiple>
+          <div class="upload-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="36" height="36"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="upload-title">拖放 HTML 文件到此处</div>
+          <div class="upload-hint">或点击下方按钮选择文件</div>
+          <label class="upload-btn" for="file-input">选择 .html 文件</label>
+        </div>
+
+        <div class="file-tabs" id="file-tabs"></div>
+
+        <div class="divider-text">或粘贴 HTML 源码</div>
+
+        <textarea class="paste-area" id="paste-area" placeholder="将 HTML 源码粘贴到此处…&#10;&#10;支持 ECharts · Plotly · Chart.js · D3.js · 原生 Canvas 的任意页面"></textarea>
+        <button class="btn-parse" id="btn-parse">识别并预览图表</button>
+      </div>
+
+      <!-- 识别状态 -->
+      <div class="panel-section">
+        <div class="panel-label">识别结果</div>
+        <div class="detect-status idle" id="detect-status">
+          <div class="status-dot"></div>
+          <span id="detect-text">等待输入…</span>
+        </div>
+        <div class="progress-bar hidden" id="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- 图表列表 -->
+      <div class="panel-section" id="chart-list-section" style="display:none">
+        <div class="panel-label">图表列表</div>
+        <div class="select-all-row">
+          <input type="checkbox" id="select-all" checked>
+          <label for="select-all">全选</label>
+        </div>
+        <div class="chart-list" id="chart-list"></div>
+      </div>
+
+      <!-- 样式预设 -->
+      <div class="panel-section" id="style-section" style="display:none">
+        <div class="panel-label">导出样式</div>
+
+        <div class="style-grid">
+          <div class="style-option active" data-preset="academic" onclick="setPreset('academic',this)">
+            <div class="style-option-label">学术白底</div>
+            <div class="style-option-desc">白色背景，适合论文投稿</div>
+          </div>
+          <div class="style-option" data-preset="original" onclick="setPreset('original',this)">
+            <div class="style-option-label">保留原版</div>
+            <div class="style-option-desc">与页面一致，不做改动</div>
+          </div>
+          <div class="style-option" data-preset="grayscale" onclick="setPreset('grayscale',this)">
+            <div class="style-option-label">灰阶学术</div>
+            <div class="style-option-desc">去色彩，适合黑白印刷</div>
+          </div>
+          <div class="style-option" data-preset="transparent" onclick="setPreset('transparent',this)">
+            <div class="style-option-label">透明背景</div>
+            <div class="style-option-desc">背景透明，PNG 可叠合</div>
+          </div>
+        </div>
+
+        <div class="style-row">
+          <span class="style-row-label">字体大小</span>
+          <select class="style-select" id="font-scale">
+            <option value="1">正常（100%）</option>
+            <option value="1.25">放大（125%）</option>
+            <option value="1.5">大字（150%）</option>
+          </select>
+        </div>
+
+        <div class="style-row">
+          <span class="style-row-label">网格线</span>
+          <select class="style-select" id="grid-vis">
+            <option value="show">显示</option>
+            <option value="hide">隐藏</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 导出控制 -->
+      <div class="export-section" id="export-section" style="display:none">
+        <div class="scale-row">
+          <span class="scale-label">导出倍率</span>
+          <div class="scale-btns">
+            <button class="scale-btn" onclick="setScale(2,this)">2×</button>
+            <button class="scale-btn active" onclick="setScale(4,this)">4×</button>
+            <button class="scale-btn" onclick="setScale(6,this)">6×</button>
+          </div>
+        </div>
+        <div class="export-grid">
+          <button class="btn-export btn-png" id="btn-export-png" onclick="exportAll('png')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            导出 PNG
+          </button>
+          <button class="btn-export btn-svg" id="btn-export-svg" onclick="exportAll('svg')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            导出 SVG
+          </button>
+          <button class="btn-export btn-pdf" id="btn-export-pdf" onclick="exportAll('pdf')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            导出 PDF
+          </button>
+        </div>
+        <div class="export-hint">PNG 4× = ~300 DPI · SVG 矢量 · PDF 多页文档</div>
+      </div>
+
+      <!-- 已知限制（可折叠） -->
+      <div class="limits-section">
+        <div class="limits-toggle" id="limits-toggle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          已知限制
+        </div>
+        <div class="limits-content" id="limits-content">
+          <div class="limit-item"><div class="limit-dot"></div><div class="limit-text">外部字体（Google Fonts）在离线环境下可能回退为系统字体</div></div>
+          <div class="limit-item"><div class="limit-dot"></div><div class="limit-text">SVG 外部 CSS 不会内联，在其他软件中打开样式可能有差异</div></div>
+          <div class="limit-item"><div class="limit-dot"></div><div class="limit-text">Canvas 内有跨域图片时导出会失败（浏览器安全限制）</div></div>
+          <div class="limit-item"><div class="limit-dot"></div><div class="limit-text">图表库 CDN 资源需要网络，离线环境图表将无法渲染</div></div>
+          <div class="limit-item"><div class="limit-dot"></div><div class="limit-text">WebGL 渲染的 Canvas 默认导出空白，本工具暂不支持</div></div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ===== 右侧预览区 ===== -->
+    <main class="preview-area">
+
+      <div class="preview-toolbar">
+        <span class="preview-toolbar-title" id="preview-title">渲染预览</span>
+        <span class="preview-size-info" id="preview-size-info"></span>
+      </div>
+
+      <div class="preview-content" id="preview-content">
+
+        <!-- 空状态 -->
+        <div class="empty-state" id="empty-state">
+          <svg class="empty-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="8" y="8" width="48" height="48" rx="6"/>
+            <path d="M8 24h48M24 24v32"/>
+            <path d="M32 36l6-6 6 6M32 36v10" stroke-width="1.5"/>
+          </svg>
+          <div class="empty-title">上传或粘贴 HTML 页面开始</div>
+          <div class="empty-desc">工具会自动识别页面内的 Chart.js Canvas 图表和 D3.js SVG 图表，列出所有可导出元素</div>
+        </div>
+
+        <!-- iframe 渲染区（识别后显示） -->
+        <div class="iframe-wrap hidden" id="iframe-wrap">
+          <div class="iframe-header">
+            <div class="iframe-dots">
+              <div class="iframe-dot dot-red"></div>
+              <div class="iframe-dot dot-yellow"></div>
+              <div class="iframe-dot dot-green"></div>
+            </div>
+            <div class="iframe-url" id="iframe-url-bar">图表页面预览</div>
+          </div>
+          <div style="position:relative">
+            <iframe id="render-iframe"
+              sandbox="allow-scripts allow-same-origin"
+              srcdoc=""></iframe>
+            <div class="loading-overlay hidden" id="iframe-loading">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 导出预览卡片区 -->
+        <div class="export-previews hidden" id="export-previews">
+          <div class="export-preview-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
+            可导出图表预览
+          </div>
+          <div class="preview-grid" id="preview-grid"></div>
+        </div>
+
+      </div>
+    </main>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- 隐藏的 sandbox iframe（用于渲染） -->
+<iframe id="render-iframe-hidden"
+  sandbox="allow-scripts allow-same-origin"
+  style="position:absolute;left:-9999px;top:-9999px;width:900px;height:800px;visibility:hidden;"
+  srcdoc=""></iframe>
+
+<!-- Toast 提示 -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// ===================================================
+//  状态管理
+// ===================================================
+const state = {
+  rawHtml: '',
+  detectedCharts: [],   // [{id, type:'canvas'|'svg'|'html'|'echarts'|'plotly', element, label, width, height, thumbUrl, instance?}]
+  selectedIds: new Set(),
+  stylePreset: 'academic',
+  fontScale: 1,
+  gridVis: 'show',
+  exportScale: 4,
+  isRendering: false,
+  fileQueue: [],        // [{name, html, charts: [], selectedIds: Set}]
+  activeFileIdx: -1,
+  darkMode: false,
+  corsProxy: '',        // 用户可自定义 CORS 代理
+};
+
+// ===================================================
+//  DOM 引用
+// ===================================================
+const $ = id => document.getElementById(id);
+const fileInput     = $('file-input');
+const pasteArea     = $('paste-area');
+const btnParse      = $('btn-parse');
+const detectStatus  = $('detect-status');
+const detectText    = $('detect-text');
+const progressBar   = $('progress-bar');
+const progressFill  = $('progress-fill');
+const chartListSec  = $('chart-list-section');
+const chartList     = $('chart-list');
+const styleSec      = $('style-section');
+const exportSec     = $('export-section');
+const selectAll     = $('select-all');
+const renderIframe  = $('render-iframe');
+const iframeWrap    = $('iframe-wrap');
+const iframeLoading = $('iframe-loading');
+const exportPreviews= $('export-previews');
+const previewGrid   = $('preview-grid');
+const emptyState    = $('empty-state');
+const previewTitle  = $('preview-title');
+const hiddenIframe  = $('render-iframe-hidden');
+const urlInput      = $('url-input');
+const btnUrlLoad    = $('btn-url-load');
+const btnDarkToggle = $('btn-dark-toggle');
+const hamburgerBtn  = $('hamburger-btn');
+const sidebarOverlay= $('sidebar-overlay');
+const fileTabs      = $('file-tabs');
+const limitsToggle  = $('limits-toggle');
+const limitsContent = $('limits-content');
+const btnExportPdf  = $('btn-export-pdf');
+
+// ===================================================
+//  文件上传 & 拖拽
+// ===================================================
+fileInput.addEventListener('change', e => {
+  const files = Array.from(e.target.files);
+  if (files.length) processFiles(files);
+  fileInput.value = '';
+});
+
+const uploadZone = $('upload-zone');
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('drag-over');
+});
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.html') || f.name.endsWith('.htm'));
+  if (files.length) {
+    processFiles(files);
+  } else {
+    showToast('请上传 .html 或 .htm 文件', 'error');
+  }
+});
+
+async function processFiles(files) {
+  for (const file of files) {
+    const text = await new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload = e => res(e.target.result);
+      reader.onerror = rej;
+      reader.readAsText(file, 'UTF-8');
+    });
+    addFileToQueue(file.name, text);
+  }
+  if (state.fileQueue.length > 0 && state.activeFileIdx < 0) {
+    switchFile(0);
+  }
+}
+
+function addFileToQueue(name, html) {
+  const entry = { name, html, charts: [], selectedIds: new Set() };
+  state.fileQueue.push(entry);
+  renderFileTabs();
+  showToast(`已加载：${name}`, 'success');
+}
+
+function renderFileTabs() {
+  fileTabs.innerHTML = state.fileQueue.map((f, i) => `
+    <div class="file-tab${i === state.activeFileIdx ? ' active' : ''}" data-idx="${i}" onclick="switchFile(${i})">
+      <span class="file-tab-name">${f.name}</span>
+      <span class="file-tab-close" onclick="event.stopPropagation();removeFile(${i})">&times;</span>
+    </div>
+  `).join('');
+}
+
+function switchFile(idx) {
+  state.activeFileIdx = idx;
+  const f = state.fileQueue[idx];
+  if (!f) return;
+  state.detectedCharts = f.charts;
+  state.selectedIds = f.selectedIds;
+  pasteArea.value = f.html;
+  state.rawHtml = f.html;
+  renderFileTabs();
+  if (f.charts.length > 0) {
+    renderChartList(f.charts);
+    chartListSec.style.display = '';
+    styleSec.style.display = '';
+    exportSec.style.display = '';
+  } else {
+    parseAndRender();
+  }
+}
+
+function removeFile(idx) {
+  state.fileQueue.splice(idx, 1);
+  if (state.fileQueue.length === 0) {
+    state.activeFileIdx = -1;
+    state.detectedCharts = [];
+    state.selectedIds.clear();
+    resetUI();
+  } else if (idx === state.activeFileIdx) {
+    const newIdx = Math.min(idx, state.fileQueue.length - 1);
+    switchFile(newIdx);
+  } else if (idx < state.activeFileIdx) {
+    state.activeFileIdx--;
+  }
+  renderFileTabs();
+}
+
+function resetUI() {
+  chartListSec.style.display = 'none';
+  styleSec.style.display = 'none';
+  exportSec.style.display = 'none';
+  iframeWrap.classList.add('hidden');
+  exportPreviews.classList.add('hidden');
+  emptyState.classList.remove('hidden');
+  setStatus('idle', '等待输入…');
+}
+
+// ===================================================
+//  粘贴 & 解析触发
+// ===================================================
+btnParse.addEventListener('click', () => {
+  const html = pasteArea.value.trim();
+  if (!html) { showToast('请先上传或粘贴 HTML 内容', 'warn'); return; }
+  state.rawHtml = html;
+  parseAndRender();
+});
+
+pasteArea.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') {
+    btnParse.click();
+  }
+});
+
+// ===================================================
+//  URL 加载
+// ===================================================
+btnUrlLoad.addEventListener('click', () => loadFromUrl());
+urlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadFromUrl();
+});
+
+async function loadFromUrl() {
+  const url = urlInput.value.trim();
+  if (!url) { showToast('请输入网页 URL', 'warn'); return; }
+
+  setStatus('loading', '正在获取远程页面…');
+  showProgress(20);
+  btnUrlLoad.disabled = true;
+
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const html = await resp.text();
+    state.rawHtml = html;
+    pasteArea.value = html;
+    showProgress(50);
+    showToast(`已加载：${url}`, 'success');
+    addFileToQueue(url.replace(/^.+\/\/|[/].+$/g, '') || 'remote', html);
+    parseAndRender();
+  } catch(e) {
+    if (e.message.includes('Failed to fetch') || e.message.includes('NetworkError')) {
+      showToast('无法获取页面（CORS 限制）。可尝试使用 CORS 代理', 'error');
+      // 提示用户使用 CORS 代理
+      const useProxy = confirm(
+        '直接加载失败（跨域限制）。\n\n是否使用公共 CORS 代理重试？\n\n代理会将 URL 包装为：\nhttps://corsproxy.io/?' + encodeURIComponent(url)
+      );
+      if (useProxy) {
+        btnUrlLoad.disabled = false;
+        urlInput.value = 'https://corsproxy.io/?' + encodeURIComponent(url);
+        loadFromUrl();
+        return;
+      }
+    } else {
+      showToast(`加载失败：${e.message}`, 'error');
+    }
+  }
+
+  btnUrlLoad.disabled = false;
+  showProgress(0);
+}
+
+// ===================================================
+//  核心流程：注入 → 渲染 → 识别 → 预览
+// ===================================================
+function parseAndRender() {
+  if (state.isRendering) return;
+  state.isRendering = true;
+  state.detectedCharts = [];
+  state.selectedIds.clear();
+
+  setStatus('loading', '正在渲染页面…');
+  showProgress(10);
+
+  emptyState.classList.add('hidden');
+  iframeWrap.classList.remove('hidden');
+  iframeLoading.classList.remove('hidden');
+  exportPreviews.classList.add('hidden');
+  chartListSec.style.display = 'none';
+  styleSec.style.display = 'none';
+  exportSec.style.display = 'none';
+
+  // 注入辅助脚本并写入 iframe
+  const injectedHtml = injectHelperScript(state.rawHtml);
+  renderIframe.srcdoc = injectedHtml;
+
+  // 等待渲染完成
+  waitForRender(renderIframe, () => {
+    showProgress(60);
+    setStatus('loading', '正在识别图表…');
+
+    setTimeout(() => {
+      detectCharts(renderIframe);
+    }, 300);
+  });
+}
+
+// ===================================================
+//  注入辅助脚本
+// ===================================================
+function injectHelperScript(html) {
+  const helperScript = `
+<script id="__exporter_helper__">
+(function() {
+  window.__exporterReady = false;
+  window.__exporterCharts = [];
+
+  function markReady() {
+    window.__exporterReady = true;
+  }
+
+  function waitForLibs(callback) {
+    var waited = 0;
+    var maxWait = 8000; // 8s total timeout
+    function check() {
+      // 检测 ECharts 就绪
+      var echartsReady = !window.echarts || (window.echarts && typeof window.echarts.getInstanceByDom === 'function');
+      // 检测 Plotly 就绪
+      var plotlyReady = !window.Plotly || (window.Plotly && typeof window.Plotly.Plots !== 'undefined');
+      // 检测 Chart.js 就绪
+      var chartjsReady = !window.Chart || (window.Chart && typeof window.Chart.getChart === 'function');
+
+      if ((echartsReady && plotlyReady && chartjsReady) || waited >= maxWait) {
+        callback();
+      } else {
+        waited += 250;
+        setTimeout(check, 250);
+      }
+    }
+    check();
+  }
+
+  // 等待 DOM 和图表库都加载完毕
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      waitForLibs(markReady);
+    });
+  } else {
+    waitForLibs(markReady);
+  }
+})();
+<\/script>`;
+
+  // 插入到 <head> 开头，或 <html> 后
+  if (html.includes('<head>')) {
+    return html.replace('<head>', '<head>' + helperScript);
+  } else if (html.includes('<html')) {
+    return html.replace(/<html[^>]*>/, match => match + helperScript);
+  }
+  return helperScript + html;
+}
+
+// ===================================================
+//  等待 iframe 渲染（轮询 __exporterReady）
+// ===================================================
+function waitForRender(iframe, callback) {
+  let attempts = 0;
+  const maxAttempts = 80; // 8秒超时
+
+  const check = setInterval(() => {
+    attempts++;
+    try {
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!doc) { return; }
+
+      const win = iframe.contentWindow;
+
+      // 检测辅助脚本是否注入并标记就绪
+      const helperReady = win?.__exporterReady === true;
+
+      // 备用检测：canvas 是否已绘制像素
+      const canvas = doc.querySelector('canvas');
+      let canvasHasPixels = false;
+      if (canvas) {
+        try {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            const pixel = ctx.getImageData(0, 0, 1, 1).data;
+            canvasHasPixels = pixel[3] > 0;
+          }
+        } catch(e) {}
+      }
+
+      // SVG 检测
+      const hasSvg = doc.querySelectorAll('svg').length > 0;
+
+      if (helperReady || canvasHasPixels || (hasSvg && attempts > 8) || attempts >= maxAttempts) {
+        clearInterval(check);
+        iframeLoading.classList.add('hidden');
+        callback();
+      }
+    } catch(e) {
+      // 跨域错误，继续等待
+      if (attempts >= maxAttempts) {
+        clearInterval(check);
+        iframeLoading.classList.add('hidden');
+        callback();
+      }
+    }
+  }, 100);
+}
+
+// ===================================================
+//  图表识别
+// ===================================================
+function detectCharts(iframe) {
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!doc) {
+    setStatus('error', '无法读取页面内容（跨域限制）');
+    state.isRendering = false;
+    showProgress(0);
+    return;
+  }
+
+  const charts = [];
+
+  // --- 1. 找 Canvas 元素（Chart.js / 原生 Canvas）---
+  const canvases = doc.querySelectorAll('canvas');
+  canvases.forEach((canvas, i) => {
+    const rect = canvas.getBoundingClientRect();
+    const w = canvas.width || rect.width || 300;
+    const h = canvas.height || rect.height || 200;
+
+    // 过滤掉太小的 canvas（图标等）
+    if (w < 60 || h < 40) return;
+
+    const id = `canvas-${i}`;
+    const isChartJs = !!iframe.contentWindow?.Chart?.getChart?.(canvas);
+    const label = canvas.getAttribute('aria-label') || canvas.id || `Canvas 图表 ${i + 1}`;
+
+    charts.push({
+      id,
+      type: 'canvas',
+      element: canvas,
+      label: cleanLabel(label),
+      width: w,
+      height: h,
+      isChartJs,
+      thumbUrl: getCanvasThumb(canvas),
+    });
+  });
+
+  // --- 2. 找 ECharts 实例 ---
+  const win = iframe.contentWindow;
+  if (win && win.echarts && typeof win.echarts.getInstanceByDom === 'function') {
+    // ECharts 会在 DOM 元素上存储实例，遍历所有可能的容器
+    const allDivs = doc.querySelectorAll('div[_echarts_instance_], div[data-echarts], [id*="chart"], [class*="chart"]');
+    const seenDomIds = new Set();
+
+    const addECharts = (dom) => {
+      if (!dom || seenDomIds.has(dom)) return;
+      try {
+        const instance = win.echarts.getInstanceByDom(dom);
+        if (instance && !instance.isDisposed()) {
+          seenDomIds.add(dom);
+          const option = instance.getOption();
+          const rect = dom.getBoundingClientRect();
+          const id = `echarts-${seenDomIds.size}`;
+          const label = (option && option.title && option.title[0] && option.title[0].text)
+            || dom.getAttribute('aria-label') || dom.id || `ECharts 图表 ${seenDomIds.size}`;
+
+          charts.push({
+            id,
+            type: 'echarts',
+            element: dom,
+            instance: instance,
+            label: cleanLabel(label),
+            width: rect.width || dom.offsetWidth || 600,
+            height: rect.height || dom.offsetHeight || 400,
+            isChartJs: false,
+            thumbUrl: null,
+          });
+        }
+      } catch(e) {}
+    };
+
+    // 方法1：遍历已知容器
+    allDivs.forEach(addECharts);
+
+    // 方法2：尝试从 echarts 内部获取（_ec_components 等）
+    if (seenDomIds.size === 0 && doc.querySelectorAll('canvas').length > 0) {
+      // 反查：遍历所有 div，检查是否有 echarts 实例
+      doc.querySelectorAll('div').forEach(div => {
+        try {
+          if (win.echarts.getInstanceByDom(div)) addECharts(div);
+        } catch(e) {}
+      });
+    }
+  }
+
+  // --- 3. 找 Plotly 图表 ---
+  if (win && win.Plotly) {
+    const plotlyDivs = doc.querySelectorAll('.js-plotly-plot, .plotly, [id*="plotly"], [class*="plot"]');
+    const seenPlotly = new Set();
+
+    const addPlotly = (div) => {
+      if (!div || seenPlotly.has(div)) return;
+      seenPlotly.add(div);
+      const rect = div.getBoundingClientRect();
+      const label = div.getAttribute('aria-label') || div.id || `Plotly 图表 ${seenPlotly.size}`;
+      charts.push({
+        id: `plotly-${seenPlotly.size}`,
+        type: 'plotly',
+        element: div,
+        label: cleanLabel(label),
+        width: rect.width || div.offsetWidth || 600,
+        height: rect.height || div.offsetHeight || 400,
+        isChartJs: false,
+        thumbUrl: null,
+      });
+    };
+
+    plotlyDivs.forEach(addPlotly);
+
+    // 如果没找到特定 class，但有 Plotly.Plots 内部注册表
+    if (seenPlotly.size === 0 && win.Plotly.Plots) {
+      Object.keys(win.Plotly.Plots).forEach(key => {
+        const plotData = win.Plotly.Plots[key];
+        if (plotData && plotData._container) {
+          addPlotly(plotData._container);
+        }
+      });
+    }
+  }
+
+  // --- 4. 找 SVG 元素（D3.js / 内联 SVG）---
+  const svgs = doc.querySelectorAll('svg');
+  svgs.forEach((svg, i) => {
+    const rect = svg.getBoundingClientRect();
+    const w = parseFloat(svg.getAttribute('width') || svg.style.width || rect.width || 0);
+    const h = parseFloat(svg.getAttribute('height') || svg.style.height || rect.height || 0);
+
+    // 过滤太小的 SVG（图标）
+    if (w < 100 || h < 60) return;
+    // 过滤图例中的小 SVG
+    const parent = svg.closest('.leg-item, .legend, [class*="legend"]');
+    if (parent) return;
+
+    const id = `svg-${i}`;
+    const label = svg.getAttribute('aria-label') || svg.id || `SVG 图表 ${i + 1}`;
+
+    charts.push({
+      id,
+      type: 'svg',
+      element: svg,
+      label: cleanLabel(label),
+      width: Math.round(w) || 400,
+      height: Math.round(h) || 300,
+      isChartJs: false,
+      thumbUrl: null, // 稍后生成
+    });
+  });
+
+  showProgress(80);
+
+  if (charts.length === 0) {
+    // 没找到图表，尝试识别整页 HTML 数据卡片
+    const hasDataCards = doc.querySelectorAll('.card, .stat-card, [class*="card"]').length > 0;
+    if (hasDataCards) {
+      charts.push({
+        id: 'html-page',
+        type: 'html',
+        element: doc.body,
+        label: doc.title || '数据概览页面',
+        width: 660,
+        height: doc.body.scrollHeight || 600,
+        isChartJs: false,
+        thumbUrl: null,
+      });
+    }
+  }
+
+  state.detectedCharts = charts;
+  charts.forEach(c => state.selectedIds.add(c.id));
+
+  // 回存到文件队列
+  if (state.activeFileIdx >= 0 && state.activeFileIdx < state.fileQueue.length) {
+    state.fileQueue[state.activeFileIdx].charts = charts;
+    state.fileQueue[state.activeFileIdx].selectedIds = state.selectedIds;
+  }
+
+  renderChartList(charts);
+  generatePreviews(charts, iframe);
+
+  showProgress(100);
+  setTimeout(() => progressBar.classList.add('hidden'), 600);
+
+  if (charts.length > 0) {
+    const canvasCount = charts.filter(c => c.type === 'canvas').length;
+    const echartsCount = charts.filter(c => c.type === 'echarts').length;
+    const plotlyCount = charts.filter(c => c.type === 'plotly').length;
+    const svgCount = charts.filter(c => c.type === 'svg').length;
+    const htmlCount = charts.filter(c => c.type === 'html').length;
+    let typeStr = '';
+    if (canvasCount) typeStr += `${canvasCount} 个 Canvas`;
+    if (echartsCount) typeStr += (typeStr ? ' · ' : '') + `${echartsCount} 个 ECharts`;
+    if (plotlyCount) typeStr += (typeStr ? ' · ' : '') + `${plotlyCount} 个 Plotly`;
+    if (svgCount) typeStr += (typeStr ? ' · ' : '') + `${svgCount} 个 SVG`;
+    if (htmlCount) typeStr += (typeStr ? ' · ' : '') + `${htmlCount} 个 HTML 卡片`;
+    setStatus('success', `识别到 ${charts.length} 个图表（${typeStr}）`);
+
+    chartListSec.style.display = '';
+    styleSec.style.display = '';
+    exportSec.style.display = '';
+  } else {
+    setStatus('empty', '未检测到图表（Canvas / SVG 均未找到）');
+  }
+
+  state.isRendering = false;
+  previewTitle.textContent = doc.title ? `预览：${doc.title}` : '页面渲染预览';
+}
+
+// ===================================================
+//  获取 Canvas 缩略图
+// ===================================================
+function getCanvasThumb(canvas) {
+  try {
+    return canvas.toDataURL('image/png');
+  } catch(e) {
+    // tainted canvas
+    return null;
+  }
+}
+
+// ===================================================
+//  渲染图表列表
+// ===================================================
+function renderChartList(charts) {
+  chartList.innerHTML = '';
+  selectAll.checked = true;
+  selectAll.indeterminate = false;
+
+  charts.forEach(chart => {
+    const item = document.createElement('div');
+    item.className = 'chart-item selected';
+    item.dataset.id = chart.id;
+
+    let tagClass, tagLabel;
+    switch (chart.type) {
+      case 'canvas': tagClass = 'tag-canvas'; tagLabel = chart.isChartJs ? 'Chart.js' : 'Canvas'; break;
+      case 'echarts': tagClass = 'tag-canvas'; tagLabel = 'ECharts'; break;
+      case 'plotly': tagClass = 'tag-svg'; tagLabel = 'Plotly'; break;
+      case 'svg': tagClass = 'tag-svg'; tagLabel = 'SVG'; break;
+      default: tagClass = 'tag-html'; tagLabel = 'HTML'; break;
+    }
+
+    item.innerHTML = `
+      <input type="checkbox" checked data-id="${chart.id}" class="chart-checkbox">
+      <div class="chart-thumb-placeholder">
+        ${chart.thumbUrl
+          ? `<img src="${chart.thumbUrl}" class="chart-thumb" style="width:52px;height:36px;object-fit:contain;">`
+          : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>`
+        }
+      </div>
+      <div class="chart-info">
+        <div class="chart-name" title="${chart.label}">${chart.label}</div>
+        <div class="chart-meta">
+          <span class="tag ${tagClass}">${tagLabel}</span>
+          <span class="chart-size">${chart.width}×${chart.height}</span>
+        </div>
+      </div>`;
+
+    const cb = item.querySelector('.chart-checkbox');
+    cb.addEventListener('change', () => {
+      if (cb.checked) {
+        state.selectedIds.add(chart.id);
+        item.classList.add('selected');
+      } else {
+        state.selectedIds.delete(chart.id);
+        item.classList.remove('selected');
+      }
+      updateSelectAllState();
+    });
+
+    chartList.appendChild(item);
+  });
+
+  selectAll.addEventListener('change', () => {
+    const checked = selectAll.checked;
+    chartList.querySelectorAll('.chart-checkbox').forEach(cb => {
+      cb.checked = checked;
+      const id = cb.dataset.id;
+      const item = cb.closest('.chart-item');
+      if (checked) { state.selectedIds.add(id); item.classList.add('selected'); }
+      else { state.selectedIds.delete(id); item.classList.remove('selected'); }
+    });
+  });
+}
+
+function updateSelectAllState() {
+  const total = state.detectedCharts.length;
+  const selected = state.selectedIds.size;
+  selectAll.checked = selected === total;
+  selectAll.indeterminate = selected > 0 && selected < total;
+}
+
+// ===================================================
+//  生成导出预览卡片
+// ===================================================
+async function generatePreviews(charts, iframe) {
+  previewGrid.innerHTML = '';
+  exportPreviews.classList.remove('hidden');
+
+  for (const chart of charts) {
+    const card = document.createElement('div');
+    card.className = 'preview-card';
+    card.id = `preview-card-${chart.id}`;
+
+    let tagClass, tagLabel;
+    switch (chart.type) {
+      case 'canvas': tagClass = 'tag-canvas'; tagLabel = chart.isChartJs ? 'Chart.js' : 'Canvas'; break;
+      case 'echarts': tagClass = 'tag-canvas'; tagLabel = 'ECharts·矢量'; break;
+      case 'plotly': tagClass = 'tag-svg'; tagLabel = 'Plotly·矢量'; break;
+      case 'svg': tagClass = 'tag-svg'; tagLabel = 'SVG·矢量'; break;
+      default: tagClass = 'tag-html'; tagLabel = 'HTML'; break;
+    }
+
+    const canExportSvg = chart.type === 'svg' || chart.type === 'echarts' || chart.type === 'plotly';
+    const thumbSrc = chart.thumbUrl || '';
+
+    card.innerHTML = `
+      <img src="${thumbSrc}" class="preview-card-img ${thumbSrc ? '' : 'checkerboard'}" id="thumb-${chart.id}"
+           alt="${chart.label}" onerror="this.src='';this.classList.add('checkerboard')">
+      <div class="preview-card-body">
+        <div class="preview-card-name">${chart.label}</div>
+        <div class="preview-card-meta">
+          <span class="tag ${tagClass}">${tagLabel}</span>
+          &nbsp;${chart.width}×${chart.height}px
+        </div>
+        <div class="preview-card-actions">
+          <button class="btn-dl" onclick="exportSingle('${chart.id}','png')">PNG ${state.exportScale}×</button>
+          <button class="btn-dl svg-dl ${canExportSvg ? '' : 'disabled'}"
+            onclick="${canExportSvg ? `exportSingle('${chart.id}','svg')` : ''}"
+            ${canExportSvg ? '' : 'disabled title="仅 SVG 图表可导出矢量"'}>SVG</button>
+        </div>
+      </div>`;
+
+    previewGrid.appendChild(card);
+  }
+}
+
+// ===================================================
+//  样式预设
+// ===================================================
+function setPreset(preset, el) {
+  state.stylePreset = preset;
+  document.querySelectorAll('.style-option').forEach(o => o.classList.remove('active'));
+  el.classList.add('active');
+  applyStyleToIframe();
+}
+
+$('font-scale').addEventListener('change', e => {
+  state.fontScale = parseFloat(e.target.value);
+  applyStyleToIframe();
+});
+
+$('grid-vis').addEventListener('change', e => {
+  state.gridVis = e.target.value;
+  applyStyleToIframe();
+});
+
+function applyStyleToIframe() {
+  try {
+    const doc = renderIframe.contentDocument;
+    if (!doc) return;
+
+    // 移除旧注入
+    const old = doc.getElementById('__export_override__');
+    if (old) old.remove();
+
+    let css = '';
+
+    if (state.stylePreset === 'academic') {
+      css += `
+        body, html { background: #ffffff !important; }
+        .container { background: #ffffff !important; }
+      `;
+    } else if (state.stylePreset === 'grayscale') {
+      css += `
+        body, html { background: #ffffff !important; filter: grayscale(1); }
+      `;
+    } else if (state.stylePreset === 'transparent') {
+      css += `
+        body, html { background: transparent !important; }
+      `;
+    }
+
+    if (state.fontScale !== 1) {
+      css += `body { font-size: ${state.fontScale * 14}px !important; }`;
+    }
+
+    const style = doc.createElement('style');
+    style.id = '__export_override__';
+    style.textContent = css;
+    doc.head.appendChild(style);
+  } catch(e) {}
+}
+
+// ===================================================
+//  导出倍率
+// ===================================================
+function setScale(scale, btn) {
+  state.exportScale = scale;
+  document.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // 更新预览卡片按钮文字
+  document.querySelectorAll('.btn-dl:not(.svg-dl)').forEach(b => {
+    if (!b.disabled) b.textContent = `PNG ${scale}×`;
+  });
+}
+
+// ===================================================
+//  单张导出
+// ===================================================
+async function exportSingle(chartId, format) {
+  const chart = state.detectedCharts.find(c => c.id === chartId);
+  if (!chart) return;
+
+  try {
+    if (format === 'png') {
+      await exportCanvasOrSvgToPng(chart);
+    } else if (format === 'svg') {
+      exportSvgFile(chart);
+    }
+  } catch(e) {
+    showToast(`导出失败：${e.message}`, 'error');
+    console.error(e);
+  }
+}
+
+// ===================================================
+//  批量导出
+// ===================================================
+async function exportAll(format) {
+  const selected = state.detectedCharts.filter(c => state.selectedIds.has(c.id));
+  if (selected.length === 0) { showToast('请先选择要导出的图表', 'warn'); return; }
+
+  if (format === 'pdf') {
+    await exportPdf(selected);
+    return;
+  }
+
+  if (format === 'svg') {
+    const svgCharts = selected.filter(c => c.type === 'svg');
+    if (svgCharts.length === 0) { showToast('所选图表中没有 SVG 矢量图表', 'warn'); return; }
+    svgCharts.forEach(c => exportSvgFile(c));
+    showToast(`已导出 ${svgCharts.length} 个 SVG 文件`, 'success');
+    return;
+  }
+
+  // PNG 导出：并行处理
+  showProgress(0);
+  let completed = 0;
+  const total = selected.length;
+
+  const results = await Promise.allSettled(
+    selected.map(async (chart) => {
+      await exportCanvasOrSvgToPng(chart);
+      completed++;
+      showProgress(Math.round((completed / total) * 100));
+      setStatus('loading', `导出中 ${completed}/${total} · ${chart.label}`);
+    })
+  );
+
+  const successCount = results.filter(r => r.status === 'fulfilled').value;
+  const failCount = results.filter(r => r.status === 'rejected').length;
+
+  if (failCount > 0) {
+    showToast(`导出完成：${total - failCount} 成功 / ${failCount} 失败`, 'warn');
+  } else {
+    showToast(`已成功导出 ${total} 个文件`, 'success');
+  }
+
+  setTimeout(() => { progressBar.classList.add('hidden'); setStatus('success', `已导出 ${total} 个图表`); }, 800);
+}
+
+// ===================================================
+//  Canvas / SVG → PNG 导出
+// ===================================================
+async function exportCanvasOrSvgToPng(chart) {
+  const scale = state.exportScale;
+  const iframe = renderIframe;
+
+  // 应用当前样式预设
+  applyStyleToIframe();
+  await sleep(120);
+
+  if (chart.type === 'canvas') {
+    await exportCanvasToPng(chart, scale);
+  } else if (chart.type === 'echarts') {
+    await exportEChartsToPng(chart, scale);
+  } else if (chart.type === 'plotly') {
+    await exportPlotlyToPng(chart, scale);
+  } else if (chart.type === 'svg') {
+    await exportSvgToPng(chart, scale);
+  } else if (chart.type === 'html') {
+    await exportHtmlToPng(chart, scale);
+  }
+}
+
+// ===== Canvas → PNG =====
+async function exportCanvasToPng(chart, scale) {
+  const canvas = chart.element;
+  const win = renderIframe.contentWindow;
+
+  let dataUrl;
+
+  // 方法一：Chart.js 实例（最高质量，4× 重绘）
+  if (chart.isChartJs && win?.Chart?.getChart) {
+    const chartInstance = win.Chart.getChart(canvas);
+    if (chartInstance) {
+      try {
+        const origW = canvas.width;
+        const origH = canvas.height;
+        const logicW = canvas.offsetWidth || origW;
+        const logicH = canvas.offsetHeight || origH;
+
+        chartInstance.resize(logicW * scale, logicH * scale);
+        await sleep(200);
+        dataUrl = canvas.toDataURL('image/png');
+        chartInstance.resize(logicW, logicH);
+
+        downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+        updateThumb(chart.id, dataUrl);
+        showToast(`${chart.label} 已导出（Chart.js ${scale}× 重绘）`, 'success');
+        return;
+      } catch(e) {
+        console.warn('Chart.js resize export failed, fallback to direct read', e);
+      }
+    }
+  }
+
+  // 方法二：直接读取 Canvas 物理像素
+  try {
+    dataUrl = canvas.toDataURL('image/png');
+    if (!dataUrl || dataUrl === 'data:,') throw new Error('Canvas 为空或被污染');
+
+    // 如果物理像素已经足够大（devicePixelRatio 导致），直接用
+    // 否则手动放大到 scale 倍
+    const phyW = canvas.width;
+    const phyH = canvas.height;
+    const cssW = canvas.offsetWidth || phyW;
+    const cssH = canvas.offsetHeight || phyH;
+    const currentRatio = phyW / (cssW || 1);
+
+    if (currentRatio < scale) {
+      // 需要额外放大
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = cssW * scale;
+      outCanvas.height = cssH * scale;
+      const ctx = outCanvas.getContext('2d');
+      ctx.scale(scale / currentRatio, scale / currentRatio);
+      const img = new Image();
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+        img.src = dataUrl;
+      });
+      ctx.drawImage(img, 0, 0);
+      dataUrl = outCanvas.toDataURL('image/png');
+    }
+
+    downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+    updateThumb(chart.id, dataUrl);
+    showToast(`${chart.label} 已导出（Canvas 直读）`, 'success');
+  } catch(e) {
+    if (e.message.includes('tainted') || e.message.includes('cross-origin') || e.message.includes('security')) {
+      showToast(`${chart.label}：Canvas 含跨域图片，无法导出（浏览器安全限制）`, 'error');
+    } else {
+      throw e;
+    }
+  }
+}
+
+// ===== ECharts → PNG =====
+async function exportEChartsToPng(chart, scale) {
+  const win = renderIframe.contentWindow;
+  const instance = chart.instance;
+  if (!instance || instance.isDisposed()) {
+    throw new Error('ECharts 实例已销毁');
+  }
+
+  try {
+    // ECharts 原生高清 API
+    const dataUrl = instance.getDataURL({
+      type: 'png',
+      pixelRatio: scale,
+      backgroundColor: state.stylePreset === 'transparent' ? 'transparent' : '#fff',
+    });
+    downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+    updateThumb(chart.id, dataUrl);
+    showToast(`${chart.label} 已导出 ECharts→PNG（${scale}×）`, 'success');
+  } catch(e) {
+    // 降级到 Canvas 直读
+    const canvas = chart.element.querySelector('canvas');
+    if (canvas) {
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+        updateThumb(chart.id, dataUrl);
+        showToast(`${chart.label} 已导出（Canvas 降级）`, 'success');
+        return;
+      } catch(e2) {}
+    }
+    throw new Error(`ECharts 导出失败：${e.message}`);
+  }
+}
+
+// ===== Plotly → PNG =====
+async function exportPlotlyToPng(chart, scale) {
+  const win = renderIframe.contentWindow;
+  const div = chart.element;
+
+  try {
+    // Plotly 原生 API
+    const dataUrl = await win.Plotly.toImage(div, {
+      format: 'png',
+      width: chart.width * scale,
+      height: chart.height * scale,
+    });
+    downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+    updateThumb(chart.id, dataUrl);
+    showToast(`${chart.label} 已导出 Plotly→PNG（${scale}×）`, 'success');
+  } catch(e) {
+    // 降级：将 div 内的 SVG/Canvas 转为图片
+    const svg = div.querySelector('svg');
+    const canvas = div.querySelector('canvas');
+    if (canvas) {
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+        updateThumb(chart.id, dataUrl);
+        showToast(`${chart.label} 已导出（Canvas 降级）`, 'success');
+        return;
+      } catch(e2) {}
+    }
+    if (svg) {
+      // 将 SVG 转为 Canvas 再导出
+      const svgStr = new XMLSerializer().serializeToString(svg);
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = chart.width * scale;
+      outCanvas.height = chart.height * scale;
+      const ctx = outCanvas.getContext('2d');
+      ctx.scale(scale, scale);
+      const img = new Image();
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+      });
+      ctx.drawImage(img, 0, 0, chart.width, chart.height);
+      const dataUrl = outCanvas.toDataURL('image/png');
+      downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+      updateThumb(chart.id, dataUrl);
+      showToast(`${chart.label} 已导出 Plotly→PNG（SVG 降级 ${scale}×）`, 'success');
+      return;
+    }
+    throw new Error(`Plotly 导出失败：${e.message}`);
+  }
+}
+
+// ===== SVG → PNG =====
+async function exportSvgToPng(chart, scale) {
+  const svg = chart.element;
+  const svgStr = serializeSvg(svg);
+
+  const w = chart.width || svg.getBoundingClientRect().width || 400;
+  const h = chart.height || svg.getBoundingClientRect().height || 300;
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w * scale;
+  outCanvas.height = h * scale;
+  const ctx = outCanvas.getContext('2d');
+
+  if (state.stylePreset === 'academic' || state.stylePreset === 'grayscale') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+  }
+
+  ctx.scale(scale, scale);
+
+  const img = new Image();
+  await new Promise((res, rej) => {
+    img.onload = res;
+    img.onerror = () => rej(new Error('SVG 转图片失败，可能包含外部资源'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+  });
+
+  ctx.drawImage(img, 0, 0, w, h);
+
+  if (state.stylePreset === 'grayscale') {
+    const imageData = ctx.getImageData(0, 0, outCanvas.width, outCanvas.height);
+    const d = imageData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const gray = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      d[i] = d[i+1] = d[i+2] = gray;
+    }
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  const dataUrl = outCanvas.toDataURL('image/png');
+  downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+  updateThumb(chart.id, dataUrl);
+  showToast(`${chart.label} 已导出 SVG→PNG（${scale}×）`, 'success');
+}
+
+// ===== HTML 卡片 → PNG (通过 iframe 截图) =====
+async function exportHtmlToPng(chart, scale) {
+  showToast('HTML 卡片导出需借助 Canvas，正在处理…', 'warn');
+
+  // 使用 html2canvas CDN（动态加载）
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+
+  try {
+    const el = chart.element;
+    const h2c = window.html2canvas;
+    if (!h2c) throw new Error('html2canvas 加载失败');
+
+    const canvas = await h2c(el, {
+      scale: scale,
+      backgroundColor: state.stylePreset === 'transparent' ? null : '#ffffff',
+      useCORS: true,
+      logging: false,
+    });
+
+    const dataUrl = canvas.toDataURL('image/png');
+    downloadDataUrl(dataUrl, `${sanitizeFilename(chart.label)}_${scale}x.png`);
+    updateThumb(chart.id, dataUrl);
+    showToast(`HTML 卡片已导出（${scale}×）`, 'success');
+  } catch(e) {
+    throw new Error(`HTML 卡片导出失败：${e.message}`);
+  }
+}
+
+// ===================================================
+//  SVG 文件导出
+// ===================================================
+function exportSvgFile(chart) {
+  // ECharts 矢量导出
+  if (chart.type === 'echarts' && chart.instance) {
+    try {
+      const svgUrl = chart.instance.getDataURL({ type: 'svg' });
+      if (svgUrl) {
+        downloadDataUrl(svgUrl, `${sanitizeFilename(chart.label)}.svg`);
+        showToast(`${chart.label} ECharts SVG 已导出`, 'success');
+        return;
+      }
+    } catch(e) { /* fall through */ }
+  }
+
+  // Plotly 矢量导出
+  if (chart.type === 'plotly') {
+    try {
+      const svg = chart.element.querySelector('svg');
+      if (svg) {
+        const svgStr = serializeSvg(svg);
+        downloadBlob(svgStr, `${sanitizeFilename(chart.label)}.svg`, 'image/svg+xml');
+        showToast(`${chart.label} Plotly SVG 已导出`, 'success');
+        return;
+      }
+    } catch(e) { /* fall through */ }
+  }
+
+  const svg = chart.element;
+  let svgStr = serializeSvg(svg);
+
+  // 学术预设：白色背景
+  if (state.stylePreset === 'academic') {
+    svgStr = svgStr.replace('<svg', '<svg style="background:#ffffff"');
+  }
+
+  downloadBlob(svgStr, `${sanitizeFilename(chart.label)}.svg`, 'image/svg+xml');
+  showToast(`${chart.label} SVG 矢量文件已导出`, 'success');
+}
+
+// ===================================================
+//  PDF 导出
+// ===================================================
+async function exportPdf(selected) {
+  showToast('正在生成 PDF…', 'warn');
+  showProgress(10);
+
+  // 动态加载 jsPDF
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').catch(() => {});
+  const { jsPDF } = window.jspdf || {};
+  if (!jsPDF) {
+    showToast('PDF 库加载失败，请检查网络连接', 'error');
+    showProgress(0);
+    return;
+  }
+
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: 'a4' });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+
+  for (let i = 0; i < selected.length; i++) {
+    const chart = selected[i];
+    try {
+      // 获取该图表的 PNG dataURL
+      let dataUrl = chart.thumbUrl;
+      if (!dataUrl || dataUrl === 'data:,') {
+        // 如果还没有缩略图，先导出一个临时 canvas
+        const tempCanvas = document.createElement('canvas');
+        const scale = state.exportScale;
+        tempCanvas.width = chart.width * scale;
+        tempCanvas.height = chart.height * scale;
+        const ctx = tempCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+        if (chart.type === 'canvas' || chart.type === 'echarts') {
+          const canvas = chart.element.querySelector('canvas') || chart.element;
+          const img = new Image();
+          try {
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = canvas.toDataURL('image/png'); });
+            ctx.drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
+          } catch(e) {}
+        }
+        dataUrl = tempCanvas.toDataURL('image/png');
+      }
+
+      if (i > 0) pdf.addPage();
+      // 缩放图表以适合 PDF 页面
+      const margin = 20;
+      const availW = pageW - margin * 2;
+      const availH = pageH - margin * 2;
+      const ratio = Math.min(availW / chart.width, availH / chart.height, 1);
+      const imgW = chart.width * ratio;
+      const imgH = chart.height * ratio;
+      const x = (pageW - imgW) / 2;
+      const y = (pageH - imgH) / 2;
+      pdf.addImage(dataUrl, 'PNG', x, y, imgW, imgH);
+
+      showProgress(Math.round(((i + 1) / selected.length) * 100));
+    } catch(e) {
+      console.warn('PDF page failed:', e);
+    }
+  }
+
+  pdf.save('charts_export.pdf');
+  showProgress(100);
+  setTimeout(() => progressBar.classList.add('hidden'), 600);
+  showToast(`PDF 已导出（${selected.length} 页）`, 'success');
+}
+
+// ===================================================
+//  SVG 序列化（补全命名空间）
+// ===================================================
+function serializeSvg(svgElement) {
+  const serializer = new XMLSerializer();
+  let svgStr = serializer.serializeToString(svgElement);
+
+  // 补全 xmlns
+  if (!svgStr.includes('xmlns=')) {
+    svgStr = svgStr.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  if (!svgStr.includes('xmlns:xlink') && svgStr.includes('xlink:')) {
+    svgStr = svgStr.replace('<svg', '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+  }
+
+  // 尝试内联当前页面的 CSS 变量（最常见的颜色变量）
+  try {
+    const iframeDoc = renderIframe.contentDocument;
+    if (iframeDoc) {
+      const rootStyle = iframeDoc.defaultView.getComputedStyle(iframeDoc.documentElement);
+      const cssVars = [
+        '--color-text-primary','--color-text-secondary','--color-background-primary',
+        '--color-border-secondary','--color-text-tertiary'
+      ];
+      let varBlock = ':root {';
+      cssVars.forEach(v => {
+        const val = rootStyle.getPropertyValue(v).trim();
+        if (val) varBlock += `${v}:${val};`;
+      });
+      varBlock += '}';
+      if (varBlock !== ':root {}') {
+        svgStr = svgStr.replace('</svg>', `<style>${varBlock}</style></svg>`);
+      }
+    }
+  } catch(e) {}
+
+  return svgStr;
+}
+
+// ===================================================
+//  工具函数
+// ===================================================
+function downloadDataUrl(dataUrl, filename) {
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function downloadBlob(content, filename, mimeType) {
+  const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+function updateThumb(chartId, dataUrl) {
+  const img = document.getElementById(`thumb-${chartId}`);
+  if (img) {
+    img.src = dataUrl;
+    img.classList.remove('checkerboard');
+  }
+}
+
+function sanitizeFilename(str) {
+  return str.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_').slice(0, 60) || 'chart';
+}
+
+function cleanLabel(str) {
+  return str.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function loadScript(src) {
+  if (document.querySelector(`script[src="${src}"]`)) return;
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = res;
+    s.onerror = () => rej(new Error(`无法加载脚本：${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+function setStatus(type, text) {
+  detectStatus.className = `detect-status ${type}`;
+  detectText.textContent = text;
+}
+
+function showProgress(pct) {
+  if (pct > 0) {
+    progressBar.classList.remove('hidden');
+    progressFill.style.width = pct + '%';
+  }
+}
+
+function showToast(msg, type = 'success') {
+  const wrap = $('toast-wrap');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.innerHTML = `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      ${type === 'success' ? '<polyline points="20 6 9 17 4 12"/>'
+        : type === 'error' ? '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+        : '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'}
+    </svg>
+    ${msg}`;
+  wrap.appendChild(toast);
+  setTimeout(() => toast.remove(), 3800);
+}
+
+// ===================================================
+//  初始化
+// ===================================================
+document.addEventListener('DOMContentLoaded', () => {
+  setStatus('idle', '等待输入…');
+
+  // 预加载 html2canvas（后台静默，带超时检测）
+  const cdnTimeout = setTimeout(() => {
+    if (!window.html2canvas) {
+      showToast('CDN 资源加载缓慢，HTML 卡片导出功能可能不可用', 'warn');
+    }
+  }, 5000);
+
+  loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js')
+    .then(() => clearTimeout(cdnTimeout))
+    .catch(() => {
+      clearTimeout(cdnTimeout);
+      showToast('CDN 不可用，HTML 卡片导出功能已禁用', 'warn');
+    });
+
+  // 暗色模式切换
+  btnDarkToggle.addEventListener('click', () => {
+    state.darkMode = !state.darkMode;
+    document.documentElement.toggleAttribute('data-theme', state.darkMode);
+    try {
+      localStorage.setItem('chart-exporter-dark', state.darkMode ? '1' : '0');
+    } catch(e) {}
+  });
+
+  // 恢复暗色模式偏好
+  try {
+    if (localStorage.getItem('chart-exporter-dark') === '1') {
+      state.darkMode = true;
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch(e) {}
+
+  // 汉堡菜单（移动端）
+  hamburgerBtn.addEventListener('click', () => {
+    const sidebar = document.querySelector('.sidebar');
+    sidebar.classList.toggle('open');
+    sidebarOverlay.classList.toggle('open');
+  });
+  sidebarOverlay.addEventListener('click', () => {
+    document.querySelector('.sidebar').classList.remove('open');
+    sidebarOverlay.classList.remove('open');
+  });
+
+  // 已知限制折叠
+  limitsToggle.addEventListener('click', () => {
+    limitsToggle.classList.toggle('open');
+    limitsContent.classList.toggle('open');
+  });
+
+  // 键盘快捷键
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        btnParse.click();
+      }
+      return;
+    }
+
+    if (!e.ctrlKey && !e.metaKey) return;
+
+    switch (e.key) {
+      case 'e':
+      case 'E':
+        e.preventDefault();
+        exportAll('png');
+        break;
+      case 's':
+      case 'S':
+        e.preventDefault();
+        exportAll('svg');
+        break;
+      case 'a':
+      case 'A':
+        e.preventDefault();
+        selectAll.checked = !selectAll.checked;
+        selectAll.dispatchEvent(new Event('change'));
+        break;
+      case 'd':
+      case 'D':
+        e.preventDefault();
+        btnDarkToggle.click();
+        break;
+    }
+  });
+
+  // Esc 关闭移动端侧边栏
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const sidebar = document.querySelector('.sidebar');
+      if (sidebar.classList.contains('open')) {
+        sidebar.classList.remove('open');
+        sidebarOverlay.classList.remove('open');
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>
